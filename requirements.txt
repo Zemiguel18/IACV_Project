@@ -1,0 +1,8 @@
+# --- Tarefa 1 (basta isto) ---
+opencv-python
+numpy
+
+# --- Tarefas seguintes (instalar mais tarde) ---
+pandas
+ultralytics      # YOLO + ByteTrack
+motmetrics       # métricas de tracking (MOTA, IDF1)
