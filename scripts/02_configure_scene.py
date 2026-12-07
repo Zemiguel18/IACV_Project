@@ -7,12 +7,12 @@ Uso:
 Passos (clicas com o botão esquerdo no frame):
   1. ROI        - polígono à volta da rotunda (>= 3 pontos)
   2. Centro     - 1 clique no meio da ilha central
-  3. Por gate:
-       ENTRADA  - 2 cliques a atravessar a(s) faixa(s) de entrada, de lado a lado
-       SAÍDA    - 2 cliques a atravessar a(s) faixa(s) de saída
-       FILA     - polígono da zona de espera antes da entrada (opcional, S para saltar)
+  3. Por gate (um gate = um ramo/estrada ligado à rotunda):
+       ENTRADA  - 2 cliques a atravessar a(s) faixa(s) de entrada, de lado a lado (S se o ramo só tem saída)
+       SAÍDA    - 2 cliques a atravessar a(s) faixa(s) de saída (S se o ramo só tem entrada)
+       FILA     - polígono da zona de espera antes da entrada (só se houver entrada; S para saltar)
 
-Teclas: Enter = confirmar | Backspace = desfazer ponto | S = saltar (só na fila) | Esc = sair
+Teclas: Enter = confirmar | Backspace = desfazer ponto | S = saltar | Esc = sair
 """
 #Configuração interativa: clicas para definir a ROI, o centro da rotunda e, para cada gate, a linha de entrada, a linha de saída e a zona de fila. Guarda o resultado em configs/<video>.json.
 #python scripts/02_configure_scene.py data/videos/video_000.mp4 --gates T B L R
@@ -146,11 +146,20 @@ def main():
 
     gates = []
     for name in args.gates:
-        entry = c.collect(f"3) Gate {name} - ENTRADA: 2 cliques a atravessar a faixa de entrada", n=2, color=GREEN)
-        exit_ = c.collect(f"3) Gate {name} - SAIDA: 2 cliques a atravessar a faixa de saida", n=2, color=RED)
-        queue = c.collect(f"3) Gate {name} - FILA: poligono da zona de espera (S para saltar)",
-                          min_pts=3, color=CYAN, closed=True, optional=True)
-        gates.append(Gate(name, entry, exit_, queue or []))
+        # Um gate (ramo da rotunda) pode ser só de entrada ou só de saída (vias de sentido único).
+        while True:
+            entry = c.collect(f"3) Gate {name} - ENTRADA: 2 cliques a atravessar a faixa de entrada "
+                              f"(S se este ramo nao tem entrada)", n=2, color=GREEN, optional=True)
+            exit_ = c.collect(f"3) Gate {name} - SAIDA: 2 cliques a atravessar a faixa de saida "
+                              f"(S se este ramo nao tem saida)", n=2, color=RED, optional=True)
+            if entry or exit_:
+                break
+            print(f"Gate {name}: tem de ter pelo menos uma linha (entrada ou saida). Repete.")
+        queue = None
+        if entry:
+            queue = c.collect(f"3) Gate {name} - FILA: poligono da zona de espera (S para saltar)",
+                              min_pts=3, color=CYAN, closed=True, optional=True)
+        gates.append(Gate(name, entry or [], exit_ or [], queue or []))
 
     scene = Scene(video=Path(args.video).as_posix(), width=w, height=h, fps=fps, n_frames=n_frames,
                   roi=roi, center=center, gates=gates)

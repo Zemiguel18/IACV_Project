@@ -33,6 +33,8 @@ def draw_scene(img: np.ndarray, scene: Scene, alpha: float = 0.25) -> np.ndarray
     # gates
     for g in scene.gates:
         for line, color, tag in ((g.entry_line, GREEN, "IN"), (g.exit_line, RED, "OUT")):
+            if len(line) < 2:  # ramo só de entrada ou só de saída
+                continue
             a, b = (int(line[0][0]), int(line[0][1])), (int(line[1][0]), int(line[1][1]))
             cv2.line(out, a, b, color, th + 1)
             mid = ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)

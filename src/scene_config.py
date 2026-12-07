@@ -18,8 +18,8 @@ Point = tuple[float, float]
 @dataclass
 class Gate:
     name: str
-    entry_line: list[Point]          # 2 pontos: linha que o veículo cruza ao ENTRAR na rotunda
-    exit_line: list[Point]           # 2 pontos: linha que o veículo cruza ao SAIR da rotunda
+    entry_line: list[Point]          # 2 pontos: linha que o veículo cruza ao ENTRAR ([] se o ramo só tem saída)
+    exit_line: list[Point]           # 2 pontos: linha que o veículo cruza ao SAIR ([] se o ramo só tem entrada)
     queue_zone: list[Point] = field(default_factory=list)  # polígono da fila de espera (opcional)
 
 
