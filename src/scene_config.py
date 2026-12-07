@@ -33,6 +33,7 @@ class Scene:
     roi: list[Point]                 # polígono da rotunda
     center: Point                    # centro da ilha central
     gates: list[Gate]
+    ref_frame: int = 0               # frame onde a cena foi desenhada (referência da estabilização)
     coordinate_system: str = "pixels; origin top-left; x right; y down"
 
     # ---------- I/O ----------
@@ -52,7 +53,8 @@ class Scene:
         return cls(
             video=d["video"], width=d["width"], height=d["height"], fps=d["fps"],
             n_frames=d["n_frames"], roi=pts(d["roi"]), center=tuple(d["center"]),
-            gates=gates, coordinate_system=d.get("coordinate_system", ""),
+            gates=gates, ref_frame=int(d.get("ref_frame", 0)),
+            coordinate_system=d.get("coordinate_system", ""),
         )
 
     # ---------- tempo ----------
@@ -68,6 +70,66 @@ class Scene:
 
     def in_queue_zone(self, gate: Gate, pt: Point) -> bool:
         return point_in_polygon(pt, gate.queue_zone)
+
+
+# ---------- arrumação da configuração ----------
+_COMPASS8 = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"]
+_COMPASS16 = ["E", "ENE", "NE", "NNE", "N", "NNW", "NW", "WNW",
+              "W", "WSW", "SW", "SSW", "S", "SSE", "SE", "ESE"]
+
+
+def gate_anchor(gate: Gate) -> Point:
+    """Ponto representativo do ramo: média dos pontos das linhas de entrada/saída."""
+    pts = np.array(list(gate.entry_line) + list(gate.exit_line), dtype=float)
+    return tuple(pts.mean(axis=0))
+
+
+def compass_names(gates: list[Gate], center: Point) -> list[str]:
+    """Nome de cada gate pela direção em que está em relação ao centro (N = topo da imagem).
+    Atribui as 8 direções (N, NE, E, ...) sem repetir, escolhendo a combinação mais próxima
+    dos ângulos reais; com mais de 8 ramos usa 16 direções."""
+    from itertools import permutations
+    angles = []
+    for g in gates:
+        x, y = gate_anchor(g)
+        angles.append(np.degrees(np.arctan2(-(y - center[1]), x - center[0])) % 360)  # y da imagem cresce para baixo
+    names = _COMPASS8 if len(gates) <= 8 else _COMPASS16
+    step = 360 / len(names)
+    if len(gates) > 6:  # muitas combinações: setor mais próximo de cada um
+        return [names[int(((a + step / 2) % 360) // step)] for a in angles]
+
+    def dist(a, k):
+        d = abs(a - k * step) % 360
+        return min(d, 360 - d)
+    best = min(permutations(range(len(names)), len(gates)),
+               key=lambda ks: sum(dist(a, k) for a, k in zip(angles, ks)))
+    return [names[k] for k in best]
+
+
+def expand_roi(roi: list[Point], gates: list[Gate], width: int, height: int, margin: int = 10) -> list[Point]:
+    """Alarga a ROI o mínimo necessário para conter todas as linhas e filas dos gates
+    (união da ROI com essas formas, com uma pequena margem). Se já as contém, devolve-a igual."""
+    shapes = [p for g in gates for p in [*g.entry_line, *g.exit_line, *g.queue_zone]]
+    if all(point_in_polygon(p, roi) for p in shapes):
+        return roi
+    mask = np.zeros((height, width), np.uint8)
+    cv2.fillPoly(mask, [np.round(np.array(roi)).astype(np.int32)], 255)
+    extra = np.zeros_like(mask)
+    for g in gates:
+        for line in (g.entry_line, g.exit_line):
+            if len(line) == 2:
+                a, b = (tuple(int(round(v)) for v in p) for p in line)
+                cv2.line(extra, a, b, 255, 1)
+        if len(g.queue_zone) >= 3:
+            cv2.fillPoly(extra, [np.round(np.array(g.queue_zone)).astype(np.int32)], 255)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * margin + 1, 2 * margin + 1))
+    mask |= cv2.dilate(extra, k)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cnt = max(contours, key=cv2.contourArea)
+    if len(contours) > 1:  # alguma forma ficou separada da ROI -> envolvente convexa de tudo
+        cnt = cv2.convexHull(np.vstack(contours))
+    cnt = cv2.approxPolyDP(cnt, 2.0, True)
+    return [(float(x), float(y)) for x, y in cnt.reshape(-1, 2)]
 
 
 # ---------- geometria ----------

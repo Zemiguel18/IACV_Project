@@ -12,6 +12,10 @@ Passos (clicas com o botão esquerdo no frame):
        SAÍDA    - 2 cliques a atravessar a(s) faixa(s) de saída (S se o ramo só tem entrada)
        FILA     - polígono da zona de espera antes da entrada (só se houver entrada; S para saltar)
 
+No fim, automaticamente: a ROI é alargada para conter todas as linhas/filas, os gates são
+renomeados pela posição (N, NE, E, ... ; usa --keep-names para manter os teus) e o frame
+usado (--frame) é guardado como ref_frame (referência para a estabilização).
+
 Teclas: Enter = confirmar | Backspace = desfazer ponto | S = saltar | Esc = sair
 """
 #Configuração interativa: clicas para definir a ROI, o centro da rotunda e, para cada gate, a linha de entrada, a linha de saída e a zona de fila. Guarda o resultado em configs/<video>.json.
@@ -24,7 +28,7 @@ import cv2
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.scene_config import Gate, Scene  # noqa: E402
+from src.scene_config import Gate, Scene, compass_names, expand_roi  # noqa: E402
 from src.viz import draw_scene  # noqa: E402
 
 WINDOW = "Configurar cena"
@@ -126,6 +130,7 @@ def main():
                     help="nomes dos gates (default: T B L R = Top, Bottom, Left, Right)")
     ap.add_argument("--frame", type=int, default=0, help="índice do frame a usar como base")
     ap.add_argument("--out", default=str(ROOT / "configs"))
+    ap.add_argument("--keep-names", action="store_true", help="não renomear os gates pela posição")
     args = ap.parse_args()
 
     cap = cv2.VideoCapture(args.video)
@@ -161,8 +166,15 @@ def main():
                               min_pts=3, color=CYAN, closed=True, optional=True)
         gates.append(Gate(name, entry or [], exit_ or [], queue or []))
 
+    new_roi = expand_roi(roi, gates, w, h)
+    if new_roi is not roi:
+        print("ROI alargada para conter todas as linhas e filas dos gates.")
+    if not args.keep_names:
+        for g, new in zip(gates, compass_names(gates, center)):
+            print(f"Gate {g.name} -> {new}")
+            g.name = new
     scene = Scene(video=Path(args.video).as_posix(), width=w, height=h, fps=fps, n_frames=n_frames,
-                  roi=roi, center=center, gates=gates)
+                  roi=new_roi, center=center, gates=gates, ref_frame=args.frame)
     preview = draw_scene(img, scene)
 
     if c.show(preview, "Guardar? Y/Enter = sim, N/Esc = nao"):

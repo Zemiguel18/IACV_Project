@@ -21,7 +21,7 @@ from src.viz import draw_scene  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("config")
-    ap.add_argument("--frame", type=int, default=0)
+    ap.add_argument("--frame", type=int, default=None, help="default: ref_frame guardado no JSON")
     ap.add_argument("--video", help="substitui o caminho do vídeo guardado no JSON")
     ap.add_argument("--show", action="store_true", help="abre uma janela")
     args = ap.parse_args()
@@ -32,6 +32,8 @@ def main():
         alt = ROOT / "data" / "videos" / video.name
         video = alt if alt.exists() else video
     cap = cv2.VideoCapture(str(video))
+    if args.frame is None:
+        args.frame = scene.ref_frame
     cap.set(cv2.CAP_PROP_POS_FRAMES, args.frame)
     ok, img = cap.read()
     cap.release()
@@ -46,7 +48,7 @@ def main():
 
     print(f"Vídeo: {video}  |  {scene.width}x{scene.height} @ {scene.fps:.2f} fps  |  {scene.n_frames} frames "
           f"({scene.n_frames / scene.fps:.1f} s)")
-    print(f"Gates: {', '.join(g.name for g in scene.gates)}")
+    print(f"Gates: {', '.join(g.name for g in scene.gates)}  |  frame mostrado: {args.frame} (ref_frame = {scene.ref_frame})")
     print(f"Preview guardado em {out_path}")
 
     if args.show:

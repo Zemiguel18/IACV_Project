@@ -28,7 +28,7 @@
   ],
   "gates": [
     {
-      "name": "T",
+      "name": "N",
       "entry_line": [
         [
           256.8,
@@ -69,7 +69,7 @@
       ]
     },
     {
-      "name": "R",
+      "name": "SE",
       "entry_line": [
         [
           1024.8,
@@ -110,7 +110,7 @@
       ]
     },
     {
-      "name": "B",
+      "name": "S",
       "entry_line": [
         [
           501.6,
@@ -151,7 +151,7 @@
       ]
     },
     {
-      "name": "L",
+      "name": "NW",
       "entry_line": [],
       "exit_line": [
         [
@@ -166,5 +166,6 @@
       "queue_zone": []
     }
   ],
+  "ref_frame": 0,
   "coordinate_system": "pixels; origin top-left; x right; y down"
 }

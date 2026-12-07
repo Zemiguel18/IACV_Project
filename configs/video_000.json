@@ -28,7 +28,7 @@
   ],
   "gates": [
     {
-      "name": "T",
+      "name": "NW",
       "entry_line": [
         [
           254.4,
@@ -69,7 +69,7 @@
       ]
     },
     {
-      "name": "R",
+      "name": "NE",
       "entry_line": [
         [
           518.4,
@@ -114,7 +114,7 @@
       ]
     },
     {
-      "name": "B",
+      "name": "SE",
       "entry_line": [
         [
           388.8,
@@ -155,7 +155,7 @@
       ]
     },
     {
-      "name": "L",
+      "name": "SW",
       "entry_line": [
         [
           176.0,
@@ -196,5 +196,6 @@
       ]
     }
   ],
+  "ref_frame": 0,
   "coordinate_system": "pixels; origin top-left; x right; y down"
 }

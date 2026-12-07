@@ -1,0 +1,331 @@
+# Notas para o relatório — Analytics de tráfego em rotundas (vídeos de drone)
+
+> Documento de trabalho, organizado por tarefa: o que foi feito, os resultados obtidos e onde estão (ficheiros e comandos que os geram). O texto de cada tarefa já está escrito para passar para o relatório.
+> Última atualização: 7 de dezembro de 2026.
+
+## Estado das tarefas
+
+| # | Tarefa | Estado |
+|---|---|---|
+| 1 | Análise dos vídeos e configuração da cena | ✅ Concluída |
+| 2 | Deteção de veículos | ⏳ Por fazer |
+| 3 | Tracking multi-objeto | ⏳ Por fazer |
+| 4 | Análise de trajetórias e gates | ⏳ Por fazer |
+| 5 | Analytics de tráfego | ⏳ Por fazer |
+| 6 | Avaliação de desempenho | ⏳ Por fazer |
+| 7 | Integração e demonstração | ⏳ Por fazer |
+
+---
+
+# Tarefa 1 — Análise dos vídeos e configuração da cena
+
+**Estado:** ✅ concluída (7/12/2026).
+
+## Resumo do que foi feito
+
+1. **Inventário dos 14 vídeos:** resolução, FPS, número de frames e duração, mais uma folha de miniaturas.
+2. **Configuração da cena de cada vídeo:**
+   - ROI;
+   - centro da rotunda;
+   - para cada gate, a linha de entrada, a linha de saída e a zona de fila.
+   No total são 53 gates.
+3. **Verificação das configurações:** visual e com o movimento real dos veículos. O sentido de circulação foi confirmado vídeo a vídeo.
+4. **Ajustes automáticos:**
+   - ROI alargada onde as filas saíam dela (004, 008, 009, 011);
+   - gates com nomes por direção (N, NE, E, …);
+   - frame de referência guardado (`ref_frame`).
+5. **Compensação do movimento do drone:**
+   - uma homografia por frame para o frame de referência (ORB + RANSAC, com validação, consistência temporal e afinação);
+   - deteção automática dos frames inválidos.
+6. **Avaliação da estabilização:**
+   - antes da correção, a câmara desloca-se até 319 px;
+   - depois, o erro mediano fica abaixo de 0,5 px em 12 dos 14 vídeos.
+
+## Onde estão os resultados
+
+Comandos executados a partir da raiz do projeto, com o ambiente virtual ativo.
+
+| Resultado | Ficheiro(s) | Comando que o gera |
+|---|---|---|
+| Inventário dos vídeos (tabela 1.2) | `reports/video_inventory.csv` | `python scripts/01_inspect_videos.py` |
+| Folha de miniaturas (figura) | `reports/contact_sheet.jpg` | idem |
+| Configuração de cada cena | `configs/video_XXX.json` | `python scripts/02_configure_scene.py data/videos/video_XXX.mp4 --gates ... [--frame 300]` |
+| Figura da cena configurada | `outputs/scene_previews/video_XXX_check.png` | `python scripts/03_preview_scene.py configs/video_XXX.json` |
+| Homografias por frame | `outputs/stabilization/video_XXX.npz` | `python scripts/stabilize.py --all` (~1h30 no total) |
+| Figura antes/depois da estabilização | `outputs/stabilization/video_XXX_check.jpg` | idem |
+| Tabela de resultados da estabilização (1.6.3) | `reports/stabilization_results.csv` | `python scripts/stabilization_report.py` (~5 min) |
+
+Notas:
+
+- O inventário (`video_inventory.csv`) também lista as versões `_crop` e `_flip` que estão em `data/videos/`. Essas versões não foram usadas e não têm configuração; o trabalho usa só os 14 vídeos originais `video_000`–`video_013`.
+- Figuras recomendadas para o relatório:
+  - `outputs/scene_previews/video_000_check.png` (rotunda de 4 ramos);
+  - `outputs/scene_previews/video_013_check.png` (5 ramos);
+  - `outputs/stabilization/video_000_check.jpg` (antes/depois da estabilização);
+  - `reports/contact_sheet.jpg` (diversidade dos vídeos).
+
+## Texto para o relatório
+
+### 1.1 Objetivo
+
+A Tarefa 1 define, para cada vídeo, uma **representação da cena** que as tarefas seguintes usam:
+
+- a região de interesse (ROI) da rotunda;
+- os acessos (*gates*), cada um com as suas linhas virtuais de entrada e de saída e uma zona de fila;
+- o sistema de coordenadas;
+- a escala temporal (FPS).
+
+Como as filmagens são feitas por drone e a câmara não está fixa, a Tarefa 1 inclui também a **compensação do movimento da câmara**. Sem ela, as linhas e regiões desenhadas deixam de coincidir com a estrada ao longo do vídeo.
+
+### 1.2 Inventário dos vídeos
+
+O script `scripts/01_inspect_videos.py` percorre `data/videos/` e regista, para cada vídeo, a resolução, o FPS, o número de frames e a duração (`reports/video_inventory.csv`). Guarda também o primeiro frame de cada vídeo e uma folha de miniaturas (`reports/contact_sheet.jpg`), que permite ver rapidamente que rotundas e enquadramentos existem.
+
+| Vídeo | Resolução (L×A) | FPS | Frames | Duração | Gates | Frame de referência |
+|---|---|---|---|---|---|---|
+| 000 | 720×1280 | 29,97 | 905 | 30 s | 4 | 0 |
+| 001 | 1080×1920 | 25 | 797 | 32 s | 4 | 0 |
+| 002 | 1920×1080 | 29,97 | 21 571 | 12 min | 4 | 300 |
+| 003 | 1920×1080 | 29,97 | 20 158 | 11 min | 4 | 300 |
+| 004 | 1920×1080 | 29,97 | 1 174 | 39 s | 4 | 0 |
+| 005 | 1280×720 | 29,97 | 519 | 17 s | 4 | 0 |
+| 006 | 1920×1080 | 29,97 | 35 458 | 20 min | 4 | 0 |
+| 007 | 1920×1080 | 50 | 2 550 | 51 s | 3 | 300 |
+| 008 | 720×1280 | 29,97 | 450 | 15 s | 3 | 0 |
+| 009 | 2160×3840 | 29,97 | 350 | 12 s | 4 | 0 |
+| 010 | 720×1280 | 29,97 | 450 | 15 s | 4 | 0 |
+| 011 | 1080×1920 | 29,93 | 449 | 15 s | 3 | 0 |
+| 012 | 1920×1080 | 23,98 | 6 810 | 4 min 44 s | 3 | 0 |
+| 013 | 1080×1920 | 30 | 1 797 | 60 s | 5 | 0 |
+
+Observações do inventário:
+
+- **Diversidade:** o conjunto inclui vídeos verticais e horizontais, resoluções de 720p a 4K, três frequências de imagem diferentes (24, 25/30 e 50 FPS), rotundas de 3 a 5 ramos, e tanto circulação pela esquerda (sentido horário, p.ex. vídeo 013) como pela direita (sentido anti-horário, p.ex. vídeos 007 e 009).
+- **Início inútil:** os vídeos 002, 003 e 007 começam com frames pretos ou com um título. Nestes, a cena foi configurada no frame 300.
+- **Câmara móvel:** em vários vídeos o drone deriva, roda ou faz zoom (ver secção 1.6).
+
+### 1.3 Representação da cena
+
+Cada vídeo tem um ficheiro `configs/video_XXX.json`. O ficheiro é lido e escrito pela classe `Scene` (`src/scene_config.py`) e contém:
+
+| Campo | Significado |
+|---|---|
+| `video`, `width`, `height` | Caminho do vídeo e resolução |
+| `fps`, `n_frames` | Escala temporal: `t [s] = frame / fps` |
+| `ref_frame` | Frame sobre o qual a cena foi desenhada (referência geométrica) |
+| `roi` | Polígono que delimita a rotunda e os seus acessos |
+| `center` | Centro da ilha central |
+| `gates[]` | Um elemento por ramo da rotunda (ver abaixo) |
+| `coordinate_system` | Convenção de coordenadas |
+
+Cada **gate** corresponde a um ramo (estrada) ligado à rotunda e contém:
+
+- `entry_line`: segmento de 2 pontos que atravessa as faixas por onde os veículos **entram** na rotunda;
+- `exit_line`: segmento de 2 pontos que atravessa as faixas por onde os veículos **saem**;
+- `queue_zone`: polígono da zona de espera antes da linha de entrada (usado no cálculo do tempo de espera, Tarefa 5).
+
+Um ramo pode ter só saída ou só entrada. Isto acontece quando a outra metade da estrada é de sentido único ou fica fora do enquadramento; nesse caso, a linha correspondente fica vazia (`[]`). Foi o que aconteceu nos vídeos 001 e 008, onde o ramo NW só tem a saída visível.
+
+#### 1.3.1 Sistema de coordenadas e tempo
+
+- **Espaço:** pixels da imagem no frame de referência, com origem no canto superior esquerdo, *x* para a direita e *y* para baixo. Não se usou calibração métrica, porque a altitude e os parâmetros da câmara do drone não são conhecidos e a análise pedida (contagens, gates, tempos) não precisa de distâncias em metros.
+- **Tempo:** índice do frame. A conversão para segundos usa o FPS de cada vídeo (`Scene.frame_to_seconds`). Os FPS diferem entre vídeos (23,98 a 50), por isso nunca se compara durações em frames entre vídeos.
+
+#### 1.3.2 Nomes dos gates
+
+Os gates são nomeados pela sua **direção em relação ao centro** da rotunda, com o norte no topo da imagem: N, NE, E, SE, S, SW, W, NW. Para cada gate calcula-se o ângulo entre o centro e o ponto médio das suas linhas. Atribuem-se depois as 8 direções sem repetições, escolhendo a combinação com menor desvio angular total. Assim os nomes são consistentes entre vídeos e a matriz origem–destino da Tarefa 5 lê-se diretamente.
+
+### 1.4 Deteção de entradas e saídas
+
+Para decidir se um veículo cruzou uma linha, testa-se a interseção do segmento do seu movimento entre dois frames consecutivos ($p_{t-1} \to p_t$) com o segmento do gate (`segments_intersect`). O teste usa o sinal do produto vetorial:
+
+$$\text{cross}(o, a, b) = (a_x - o_x)(b_y - o_y) - (a_y - o_y)(b_x - o_x)$$
+
+Os dois segmentos intersetam-se quando os extremos de cada um ficam em lados opostos do outro.
+
+O **sentido** do cruzamento (`crossing_direction`) obtém-se comparando o lado da linha onde fica $p_t$ com o lado onde fica o centro da rotunda:
+
+- se estiverem do mesmo lado, o veículo está a **entrar** (`in`);
+- caso contrário, está a **sair** (`out`).
+
+Desta forma, o sentido não depende da ordem dos cliques nem do lado da estrada em que se circula.
+
+### 1.5 Procedimento de configuração
+
+A configuração foi feita de forma interativa com `scripts/02_configure_scene.py`, sobre o frame de referência, seguindo estes passos:
+
+1. **ROI:** polígono à volta da rotunda que inclui os troços dos acessos onde se formam filas;
+2. **Centro:** um clique no centro da ilha central;
+3. **Por gate:**
+   - linha de entrada;
+   - linha de saída;
+   - polígono da fila (cada passo pode ser saltado com S quando não se aplica).
+
+Critérios usados no desenho:
+
+- **Linhas perpendiculares ao sentido de marcha**, a atravessar todas as faixas de um sentido, junto à entrada da rotunda mas antes do anel. Uma linha paralela à estrada raramente é cruzada e dá contagens erradas.
+- **Lado da entrada:** olhando do centro para fora, a entrada fica na metade **direita** do ramo quando se circula pela esquerda (sentido horário) e na metade **esquerda** quando se circula pela direita (sentido anti-horário). O sentido de circulação de cada vídeo foi confirmado observando o movimento dos veículos em frames consecutivos e as marcas no pavimento (linhas de cedência de passagem).
+- **Filas:** o polígono cobre as faixas de entrada a montante da linha de entrada, até onde a fila se pode formar dentro do enquadramento.
+
+No fim, o script aplica automaticamente dois ajustes:
+
+- **Expansão da ROI:** se alguma linha ou fila ficar fora da ROI, esta é alargada o mínimo necessário. A nova ROI é a união da ROI desenhada com as linhas e filas (dilatadas 10 px), seguida da simplificação do contorno (`expand_roi`). Isto aconteceu nos vídeos 004, 008, 009 e 011, com um aumento de área desprezável (≤ 0,2 %).
+- **Nomes por direção** (secção 1.3.2).
+
+Cada configuração foi verificada com `scripts/03_preview_scene.py`, que desenha a cena sobre o frame de referência (`outputs/scene_previews/video_XXX_check.png`), e por inspeção do movimento dos veículos em sequências de frames.
+
+*Figuras sugeridas para o relatório: um ou dois `outputs/scene_previews/video_XXX_check.png`, por exemplo uma rotunda de 4 ramos (000) e a de 5 ramos (013).*
+
+### 1.6 Compensação do movimento do drone
+
+#### 1.6.1 Problema
+
+As linhas e filas são desenhadas em pixels do frame de referência. Se o drone se mover, o mesmo ponto da estrada aparece noutro pixel e as linhas deixam de estar sobre as faixas certas. Medimos o deslocamento máximo dos pontos da cena ao longo de cada vídeo. No vídeo 000, por exemplo, o desvio chega a **93 px** por volta do frame 678 (num frame com 720 px de largura). Desvios desta ordem chegam para uma linha de entrada passar para a faixa vizinha.
+
+#### 1.6.2 Método
+
+Para cada frame *t* estima-se uma **homografia** $H_t$ que leva os pixels do frame *t* para os pixels do frame de referência:
+
+$$\tilde{p}_{\text{ref}} \sim H_t\,\tilde{p}_t$$
+
+Como a rotunda é aproximadamente plana, uma homografia modela bem a translação, a rotação, o zoom e a pequena mudança de perspetiva do drone. O algoritmo (`src/stabilization.py`) faz o seguinte:
+
+1. **Features:** pontos ORB (6000 por frame) num frame reduzido a 960 px no lado maior, para manter o custo baixo mesmo nos vídeos 4K.
+2. **Correspondências** com o frame de referência por força bruta (distância de Hamming, com *cross-check*).
+3. **Homografia robusta por RANSAC**, com limiar de 3 px. Os veículos em movimento produzem correspondências inconsistentes com o movimento global e são rejeitados como *outliers*.
+4. **Validação:** exigem-se pelo menos 40 *inliers* e uma homografia plausível. O determinante da parte afim tem de estar entre 0,25 e 4, e a perspetiva tem de ser fraca: $\max(|h_{31}|,|h_{32}|)\cdot L < 0{,}12$, com $L$ o lado maior da imagem. Este produto é a variação relativa de escala de um lado ao outro da imagem. Um drone a filmar de cima quase não a altera: nos frames bem alinhados fica abaixo de 0,06. No vídeo 002, homografias erradas com valores de 0,17–0,57 deformavam a imagem num trapézio e passavam a validação sem este limite.
+5. **Afinação (2.ª passagem):** o frame é deformado com $H_t$ e volta a ser alinhado com a referência. A pequena correção residual $\Delta H$ é composta: $H_t \leftarrow \Delta H\, H_t$.
+6. **Consistência temporal:** entre frames consecutivos o drone desloca-se poucos pixels. Uma estimativa **fraca** (menos de 150 *inliers*) é rejeitada quando os cantos do frame se afastam mais de 3 % do lado maior da imagem em relação ao frame anterior. Isto elimina homografias erradas que passariam na validação do ponto 4. Uma estimativa **forte** (≥ 150 *inliers*) é sempre aceite: se o encadeamento (ponto 7) tiver acumulado erro, o primeiro alinhamento fiável corrige-o, em vez de ser rejeitado por "saltar". A mesma regra aplica-se à correção da afinação (ponto 5).
+7. **Recurso:** se o alinhamento direto falhar ou for rejeitado, encadeia-se com o frame anterior: $H_t = H_{t-1}\, H_{t \to t-1}$. O encadeamento só é aceite durante 2 s sem nenhum alinhamento direto, para limitar o erro acumulado.
+8. **Frames inválidos:** um frame é marcado como **inválido**, e ignorado na análise de gates e nos tempos (Tarefas 4–5), em dois casos:
+   - menos de 90 % dos extremos das linhas dos gates ficam dentro da imagem, porque o drone se afastou;
+   - nenhum dos métodos de alinhamento funciona, por exemplo com frames pretos.
+
+O resultado é guardado em `outputs/stabilization/video_XXX.npz`: as homografias $H_t$, uma por frame, o indicador de validade, o número de *inliers* e o método usado.
+
+Opção de projeto: **as imagens não são reamostradas**. A deteção e o tracking (Tarefas 2–3) correm sobre o frame original, com a qualidade máxima. Só as posições dos veículos são convertidas para o referencial da cena, com $H_t$ (`transform_points`), antes dos testes de cruzamento de linhas e de pertença às filas (Tarefas 4–5).
+
+#### 1.6.3 Resultados
+
+Os valores vêm de `reports/stabilization_results.csv`, gerado por `scripts/stabilization_report.py`. Mediu-se o deslocamento dos pontos da cena (extremos das linhas, vértices das filas e da ROI) em todos os frames válidos, **antes** da estabilização. Mediu-se também o **erro residual depois** da estabilização: em ~200 frames por vídeo, distribuídos uniformemente, o frame já estabilizado é alinhado outra vez com a referência, e regista-se o deslocamento máximo que essa nova homografia ainda aplica aos pontos da cena.
+
+| Vídeo | Largura (px) | Deslocamento antes: máx. / mediana (px) | Erro residual depois: mediana / P95 (px) | Frames inválidos |
+|---|---|---|---|---|
+| 000 | 720 | 93 / 20 | 0,2 / 1,8 | 0 % |
+| 001 | 1080 | 35 / 22 | 0,3 / 0,6 | 0 % |
+| 002 | 1920 | 125 / 29 | 0,4 / 14,6 | 0,7 % |
+| 003 | 1920 | 171 / 29 | 0,2 / 0,6 | 0,8 % |
+| 004 | 1920 | 15 / 5 | 0,1 / 0,2 | 0 % |
+| 005 | 1280 | 5 / 4 | 0,2 / 0,5 | 0 % |
+| 006 | 1920 | 109 / 35 | 0,2 / 0,6 | 0 % |
+| 007 | 1920 | 319 / 54 | 0,2 / 0,5 | 1,6 % |
+| 008 | 720 | 47 / 34 | 0,2 / 0,9 | 0 % |
+| 009 | 2160 | 93 / 34 | 1,6 / 18,7 | 0 % |
+| 010 | 720 | 66 / 51 | 0,1 / 0,3 | 0 % |
+| 011 | 1080 | 16 / 9 | 0,1 / 0,3 | 0 % |
+| 012 | 1920 | 169 / 77 | 2,9 / 33,1 | 1,1 % |
+| 013 | 1080 | 47 / 28 | 0,2 / 0,4 | 0 % |
+
+Leitura dos resultados:
+
+- **Antes da estabilização**, em 9 dos 14 vídeos a câmara desloca-se mais de 40 px, até 319 px no 007. Isto confirma que a estabilização é necessária: sem ela, as linhas dos gates sairiam das faixas a que correspondem.
+- **Depois da estabilização**, em 11 vídeos o erro mediano fica em 0,1–0,4 px e o percentil 95 abaixo de 2 px. Na prática, o alinhamento é perfeito.
+- **002:** a mediana é de 0,4 px, mas há alguns frames encadeados com erros de 10–35 px, em troços com mudanças fortes de iluminação (sombras de nuvens).
+- **009 e 012:** o erro residual é mais alto, sobretudo junto às bordas da imagem (percentil 95 de 19 e 33 px, ≈ 1–2 % da largura). A causa é a distorção da lente quando o drone se desloca muito (secção 1.7).
+- **Frames inválidos:**
+  - frames pretos ou de transição no fim de alguns vídeos (002, 003, 007, 012);
+  - o troço em que o drone se afasta da rotunda (003, frames 16 524–16 583);
+  - o zoom final do 007 (frames 2514–2549).
+
+*Figura sugerida: `outputs/stabilization/video_000_check.jpg`. Em cima, o frame original com a cena sobreposta (desalinhada); em baixo, o mesmo frame estabilizado (alinhada).*
+
+### 1.7 Limitações e decisões
+
+- **Ramos parcialmente visíveis** (001 e 008, NW): só se configurou a saída. Os veículos que entram por esses ramos ficam com o gate de entrada indeterminado e tratam-se como trajetórias incompletas na Tarefa 4.
+- **Bordas do enquadramento:** em alguns vídeos as filas ficam limitadas pelo limite da imagem (p.ex. 006). O tempo de espera medido é, por isso, um **limite inferior** quando a fila se estende para fora do enquadramento.
+- **Início dos vídeos 002, 003 e 007:** frames pretos ou com título; a análise começa no frame de referência (300).
+- **Troços sem rotunda visível:** em alguns vídeos longos o drone afasta-se temporariamente (p.ex. 003, por volta do frame 16 580). Esses frames ficam marcados como inválidos, e as trajetórias que os atravessam são tratadas como incompletas.
+- **Fim do vídeo 007:** o drone faz zoom e roda. A estabilização acompanha-o até ao frame 2513; os últimos 36 frames (2514–2549) ficam inválidos e são excluídos da análise.
+- **Acesso sem tráfego no vídeo 007:** em baixo, ao centro, há um troço com marcas de cedência de passagem que fica quase todo fora do enquadramento. Analisou-se o movimento nessa zona, nos frames 300–2300 já estabilizados, e nenhum veículo o usa. Por isso, a rotunda foi modelada com 3 gates.
+- **Distorção da lente:** a câmara grande-angular do drone tem distorção radial. Quando o drone se desloca muito (vídeo 012, ~170 px), uma única homografia não alinha ao mesmo tempo o centro e as bordas da imagem, e sobram desvios de 20–30 px junto às bordas (≈ 1,5 % da largura). Corrigir isto exigiria calibrar a câmara, cujos parâmetros não são conhecidos.
+- **Número de features:** com 3000 pontos ORB, as mudanças de iluminação ao longo dos vídeos longos (sombras de nuvens no 002) deixavam poucos *inliers* (40–100). Com 6000 pontos passam a 190–260, à custa de ~1,6× mais tempo de processamento.
+- **Plano da estrada:** a homografia assume uma cena plana. Árvores, edifícios e postes violam esta hipótese, mas o RANSAC dá-lhes pouco peso, porque a maior parte das correspondências está no pavimento.
+- **Coordenadas em pixels:** sem calibração métrica não se calculam velocidades em km/h. Os tempos (de travessia e de espera) são medidos em segundos, a partir do FPS.
+
+### 1.8 Ficheiros produzidos
+
+| Ficheiro | Conteúdo |
+|---|---|
+| `scripts/01_inspect_videos.py` | Inventário dos vídeos |
+| `scripts/02_configure_scene.py` | Configuração interativa da cena |
+| `scripts/03_preview_scene.py` | Verificação visual de uma configuração |
+| `scripts/stabilize.py` | Cálculo e verificação das homografias por frame |
+| `scripts/stabilization_report.py` | Tabela de resultados da estabilização |
+| `src/scene_config.py` | Classes `Scene`/`Gate`, geometria (cruzamentos, polígonos), nomes por direção, expansão da ROI |
+| `src/stabilization.py` | Estimação, gravação, leitura e aplicação das homografias |
+| `src/viz.py` | Desenho da cena sobre um frame |
+| `configs/video_XXX.json` | Configuração de cada vídeo |
+| `reports/video_inventory.csv`, `reports/contact_sheet.jpg` | Inventário |
+| `outputs/scene_previews/*.png` | Pré-visualizações das cenas |
+| `outputs/stabilization/*.npz`, `*_check.jpg` | Homografias e verificação da estabilização |
+| `reports/stabilization_results.csv` | Resultados da estabilização (secção 1.6.3) |
+
+---
+
+# Tarefa 2 — Deteção de veículos
+
+**Estado:** ⏳ por fazer.
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
+
+---
+
+# Tarefa 3 — Tracking multi-objeto (MOT)
+
+**Estado:** ⏳ por fazer.
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
+
+---
+
+# Tarefa 4 — Análise de trajetórias e gates
+
+**Estado:** ⏳ por fazer. Vai usar `src/scene_config.py` (cruzamento de linhas e pertença às filas) e `outputs/stabilization/*.npz` (converter as posições para as coordenadas da cena, ignorando os frames inválidos).
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
+
+---
+
+# Tarefa 5 — Analytics de tráfego
+
+**Estado:** ⏳ por fazer.
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
+
+---
+
+# Tarefa 6 — Avaliação de desempenho
+
+**Estado:** ⏳ por fazer.
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
+
+---
+
+# Tarefa 7 — Integração e demonstração
+
+**Estado:** ⏳ por fazer.
+
+## Resumo do que foi feito
+## Onde estão os resultados
+## Texto para o relatório
