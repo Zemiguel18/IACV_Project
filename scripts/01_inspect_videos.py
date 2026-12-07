@@ -5,6 +5,8 @@ Para cada vídeo em data/videos/: FPS, resolução, nº de frames, duração.
 Guarda o 1.º frame (data/frames/) e uma contact sheet (reports/contact_sheet.jpg)
 para perceberes depressa quantas rotundas/ângulos diferentes existem.
 """
+#Faz o inventário dos vídeos: resolução, FPS, n.º de frames e duração. Guarda o 1.º frame de cada vídeo e cria uma contact sheet.
+#python scripts/01_inspect_videos.py
 import argparse
 import csv
 from pathlib import Path

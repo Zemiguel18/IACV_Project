@@ -1,0 +1,1 @@
+#Corre o ByteTrack, faz o pós-processamento e guarda outputs/tracks/<video>.txt

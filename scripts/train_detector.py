@@ -1,0 +1,1 @@
+#fine-tuning do YOLO em VisDrone, só se decidirem treinar.

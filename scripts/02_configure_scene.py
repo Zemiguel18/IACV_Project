@@ -14,6 +14,8 @@ Passos (clicas com o botão esquerdo no frame):
 
 Teclas: Enter = confirmar | Backspace = desfazer ponto | S = saltar (só na fila) | Esc = sair
 """
+#Configuração interativa: clicas para definir a ROI, o centro da rotunda e, para cada gate, a linha de entrada, a linha de saída e a zona de fila. Guarda o resultado em configs/<video>.json.
+#python scripts/02_configure_scene.py data/videos/video_000.mp4 --gates T B L R
 import argparse
 import sys
 from pathlib import Path

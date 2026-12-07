@@ -1,0 +1,1 @@
+#Contagens, matriz origem–destino, tempos de travessia e de espera, gráficos

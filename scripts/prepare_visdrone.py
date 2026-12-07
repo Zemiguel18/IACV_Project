@@ -1,0 +1,1 @@
+#converte o VisDrone para o formato YOLO, só se treinarem.

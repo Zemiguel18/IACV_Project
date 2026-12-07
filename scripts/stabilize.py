@@ -1,0 +1,1 @@
+#compensa o movimento do drone, só se a câmara se mexer.

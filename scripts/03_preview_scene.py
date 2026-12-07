@@ -4,6 +4,8 @@
 Uso:
     python scripts/03_preview_scene.py configs/VIDEO.json [--frame 300] [--show]
 """
+#	Desenha a configuração guardada sobre um frame do vídeo, para confirmares que está certa.
+#python scripts/03_preview_scene.py configs/video_000.json --frame 300
 import argparse
 import sys
 from pathlib import Path

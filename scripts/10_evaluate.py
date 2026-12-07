@@ -1,0 +1,1 @@
+#Compara os resultados com as anotações em data/annotations/ e calcula as métricas

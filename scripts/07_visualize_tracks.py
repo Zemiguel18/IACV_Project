@@ -1,0 +1,1 @@
+#Gera um vídeo com caixas, IDs e rastos das trajetórias

@@ -1,0 +1,1 @@
+#	Deteta as entradas e saídas nos gates e gera outputs/analytics/<video>_journeys.csv
