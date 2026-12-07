@@ -8,7 +8,7 @@ O que foi feito em cada tarefa, os resultados e o texto para o relatório estão
 | Tarefa | Estado |
 |---|---|
 | 1 - Análise dos vídeos e configuração da cena (inclui estabilização) | ✅ concluída |
-| 2 - Deteção de veículos | ⏳ por fazer |
+| 2 - Deteção de veículos | ✅ concluída |
 | 3 - Tracking multi-objeto (MOT) | ⏳ por fazer |
 | 4 - Análise de trajetórias e gates | ⏳ por fazer |
 | 5 - Analytics de tráfego | ⏳ por fazer |
@@ -44,8 +44,9 @@ estabilização (`outputs/stabilization/*.npz`). Vídeos, frames e imagens de ve
 5. **Estabilização**: **não é preciso correr** — os `.npz` já vêm no git. Só se uma config mudar
    (ou para gerar as imagens `outputs/stabilization/*_check.jpg`) é que se corre
    `python scripts/stabilize.py configs/video_XXX.json` (demora vários minutos por vídeo).
-6. **VisDrone** (Tarefa 2, se for usado): descarregar para `data/visdrone/`.
-7. **Pesos de modelos** (`*.pt`): não vão para o git; o Ultralytics descarrega os pré-treinados
+6. **Deteções** (Tarefa 2): não estão no git; correr `python scripts/04_detect.py --all` (~1h30).
+7. **VisDrone** (opcional): descarregar o VisDrone2019-VID para `data/visdrone/`.
+8. **Pesos de modelos** (`*.pt`): não vão para o git; o Ultralytics descarrega os pré-treinados
    automaticamente, e os treinados por nós são partilhados à parte.
 
 Regra para o que se commita: tudo o que for pequeno e caro de gerar (configs, `.npz`, CSV de resultados) vai para
@@ -67,6 +68,18 @@ o git; vídeos, imagens e pesos não.
    → `outputs/stabilization/VIDEO.npz` (+ `VIDEO_check.jpg` para verificação visual)
 6. Métricas da estabilização (deslocamento antes, erro residual depois, % frames inválidos):
    `python scripts/stabilization_report.py` → `reports/stabilization_results.csv`
+
+## Tarefa 2 - deteção de veículos
+Detetor: YOLO11m-OBB pré-treinado em DOTA (imagens aéreas), descarregado automaticamente pelo Ultralytics
+para `models/`. O tamanho de entrada depende do cenário (altura do drone) e está em `configs/detection.json`.
+1. Deteção em todos os frames (~1h30; não vai para o git):
+   `python scripts/04_detect.py --all` → `outputs/detections/auto/VIDEO.csv` (`frame,x1,y1,x2,y2,conf,cls,in_roi`)
+2. Figuras: `python scripts/05_visualize_detections.py configs/VIDEO.json` (mosaico) ou `... --video --end 900` (vídeo)
+3. Avaliação (usa as anotações em `data/annotations/detection/`, que estão no git):
+   `python scripts/evaluate_detection.py` → `reports/detection_eval_*.csv` + `configs/detection.json`
+   (para anotar mais frames: `python scripts/annotate_frames.py --prepare --all` e depois `python scripts/annotate_frames.py --all`)
+4. Opcional - treino no VisDrone (VID já extraído em `data/visdrone/`):
+   `python scripts/prepare_visdrone.py --vid` e depois `python scripts/train_detector.py
 
 ## Convenções
 - Coordenadas em pixels do frame de referência (`ref_frame`), origem no canto superior esquerdo,

@@ -43,3 +43,40 @@ def draw_scene(img: np.ndarray, scene: Scene, alpha: float = 0.25) -> np.ndarray
         if len(g.queue_zone) >= 3:
             cv2.polylines(out, [_poly(g.queue_zone)], True, CYAN, th)
     return out
+
+
+# --- Tarefa 2: deteções -------------------------------------------------------------------
+CLASS_COLORS = [(255, 180, 0), (0, 200, 255), (0, 120, 255), (255, 0, 200), (120, 255, 120)]  # car van truck bus motor
+
+
+def draw_detections(img: np.ndarray, dets: np.ndarray, class_names=None, show_conf: bool = True,
+                    dim_outside_roi: bool = True) -> np.ndarray:
+    """Desenha deteções [N, >=6] (x1, y1, x2, y2, conf, cls[, in_roi]) sobre o frame (em píxeis do frame).
+    Deteções fora da ROI (in_roi == 0) aparecem a cinzento."""
+    out = img.copy()
+    th = max(1, out.shape[1] // 900)
+    fs = max(0.4, out.shape[1] / 3200)
+    for d in dets:
+        x1, y1, x2, y2, conf, cls = d[:6]
+        outside = dim_outside_roi and len(d) > 6 and d[6] == 0
+        color = (150, 150, 150) if outside else CLASS_COLORS[int(cls) % len(CLASS_COLORS)]
+        cv2.rectangle(out, (int(x1), int(y1)), (int(x2), int(y2)), color, th)
+        if show_conf:
+            label = f"{class_names[int(cls)] if class_names else int(cls)} {conf:.2f}"
+            cv2.putText(out, label, (int(x1), int(y1) - 3), cv2.FONT_HERSHEY_SIMPLEX, fs, color, max(1, th - 1), cv2.LINE_AA)
+    return out
+
+
+def scene_in_frame(scene: Scene, H_frame_to_ref: np.ndarray) -> Scene:
+    """Cópia da cena com todos os pontos levados do ref_frame para o frame atual (inversa de H),
+    para desenhar a ROI/gates no sítio certo num frame não estabilizado."""
+    from dataclasses import replace
+    from .scene_config import Gate
+    from .stabilization import transform_points
+    Hi = np.linalg.inv(H_frame_to_ref)
+
+    def tp(pts):
+        return [tuple(p) for p in transform_points(pts, Hi).tolist()] if len(pts) else []
+
+    gates = [Gate(g.name, tp(g.entry_line), tp(g.exit_line), tp(g.queue_zone)) for g in scene.gates]
+    return replace(scene, roi=tp(scene.roi), center=tp([scene.center])[0], gates=gates)

@@ -1,0 +1,93 @@
+{
+  "criterio": "maior F1 (conf 0.25, IoU 0.5, dentro da ROI) nos frames dev (empate: maior AP50); avaliado nos frames test",
+  "cenarios": {
+    "alto": {
+      "model": "dota",
+      "imgsz": 960
+    },
+    "baixo": {
+      "model": "dota",
+      "imgsz": 480
+    },
+    "medio": {
+      "model": "dota",
+      "imgsz": 480
+    },
+    "noite": {
+      "model": "dota",
+      "imgsz": 640
+    }
+  },
+  "videos": {
+    "video_000": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    },
+    "video_001": {
+      "scenario": "medio",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_002": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    },
+    "video_003": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    },
+    "video_004": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    },
+    "video_005": {
+      "scenario": "medio",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_006": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    },
+    "video_007": {
+      "scenario": "noite",
+      "model": "dota",
+      "imgsz": 640
+    },
+    "video_008": {
+      "scenario": "medio",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_009": {
+      "scenario": "baixo",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_010": {
+      "scenario": "medio",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_011": {
+      "scenario": "medio",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_012": {
+      "scenario": "baixo",
+      "model": "dota",
+      "imgsz": 480
+    },
+    "video_013": {
+      "scenario": "alto",
+      "model": "dota",
+      "imgsz": 960
+    }
+  }
+}

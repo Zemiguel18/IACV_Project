@@ -1,24 +1,19 @@
-# --- enunciado e notas internas ---
 MiniProj.pdf
-guia_trabalho.md
-
-# --- sistema / Python ---
 .DS_Store
 __pycache__/
 .venv/
-
-# --- dados pesados (cada um descarrega/gera localmente; ver README) ---
 data/videos/*
 data/visdrone/*
 data/frames/*
 !**/.gitkeep
-
-# --- imagens de verificação e vídeos gerados (regeneráveis com os scripts) ---
 outputs/**/*.png
 outputs/**/*.jpg
 outputs/videos/*
-
-# --- pesos de modelos ---
 *.pt
 *.pth
 *.onnx
+runs/
+models/
+
+# --- deteções completas (~60 MB; regeneráveis com scripts/04_detect.py --all) ---
+outputs/detections/**/*.csv
