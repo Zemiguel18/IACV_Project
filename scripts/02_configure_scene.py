@@ -47,6 +47,32 @@ class Clicker:
             self.pts.append((x, y))
 
     @staticmethod
+    def _header(img, lines, scales=(0.6, 0.5), colors=((255, 255, 255), (180, 180, 180))):
+        """Escreve texto no topo da imagem, partindo as linhas que não cabem na largura."""
+        font, pad, gap = cv2.FONT_HERSHEY_SIMPLEX, 8, 6
+        max_w = img.shape[1] - 2 * pad
+        rows = []  # (texto, escala, cor)
+        for text, scale, color in zip(lines, scales, colors):
+            cur = ""
+            for word in text.split():
+                cand = f"{cur} {word}".strip()
+                if cur and cv2.getTextSize(cand, font, scale, 1)[0][0] > max_w:
+                    rows.append((cur, scale, color))
+                    cur = word
+                else:
+                    cur = cand
+            if cur:
+                rows.append((cur, scale, color))
+        heights = [cv2.getTextSize("Ag", font, s, 1)[0][1] for _, s, _ in rows]
+        total = pad + sum(h + gap for h in heights) + pad
+        cv2.rectangle(img, (0, 0), (img.shape[1], total), (0, 0, 0), -1)
+        y = pad
+        for (text, scale, color), h in zip(rows, heights):
+            y += h
+            cv2.putText(img, text, (pad, y), font, scale, color, 1, cv2.LINE_AA)
+            y += gap
+
+    @staticmethod
     def _draw(img, pts, color, closed):
         for p in pts:
             cv2.circle(img, p, 4, color, -1)
@@ -59,20 +85,19 @@ class Clicker:
         """Devolve pontos em coordenadas do frame original (ou None se saltado)."""
         self.pts, self.limit = [], n
         keys = "Enter=confirmar  Backspace=desfazer  Esc=sair" + ("  S=saltar" if optional else "")
+        print(prompt)
         while True:
             if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
                 sys.exit("Janela fechada.")
             frame = self.canvas.copy()
             self._draw(frame, self.pts, color, closed)
-            cv2.rectangle(frame, (0, 0), (frame.shape[1], 52), (0, 0, 0), -1)
-            cv2.putText(frame, prompt, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
-            cv2.putText(frame, keys, (8, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 180, 180), 1, cv2.LINE_AA)
+            self._header(frame, [prompt, keys])
             cv2.imshow(WINDOW, frame)
             k = cv2.waitKey(20) & 0xFF
             need = n if n is not None else min_pts
             if k == 27:
                 sys.exit("Cancelado.")
-            elif k == 8 and self.pts:
+            elif k in (8, 127) and self.pts:  # 127 = Backspace/Delete no macOS
                 self.pts.pop()
             elif k in (ord("s"), ord("S")) and optional:
                 return None
@@ -83,8 +108,8 @@ class Clicker:
     def show(self, image, text):
         h, w = image.shape[:2]
         img = cv2.resize(image, (int(w * self.scale), int(h * self.scale))) if self.scale < 1 else image.copy()
-        cv2.rectangle(img, (0, 0), (img.shape[1], 30), (0, 0, 0), -1)
-        cv2.putText(img, text, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
+        self._header(img, [text])
+        print(text)
         cv2.imshow(WINDOW, img)
         while True:
             k = cv2.waitKey(50) & 0xFF

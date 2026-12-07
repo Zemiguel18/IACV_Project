@@ -3,3 +3,5 @@ MiniProj.pdf
 data/videos
 guia_trabalho.md
 data/visdrone
+__pycache__/
+.venv/
