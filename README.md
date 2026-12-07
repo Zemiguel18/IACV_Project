@@ -29,6 +29,28 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+## Depois de clonar / fazer pull (o que não está no git)
+O git só guarda código, configs (`configs/*.json`), relatórios (`reports/`) e as homografias da
+estabilização (`outputs/stabilization/*.npz`). Vídeos, frames e imagens de verificação ficam de fora
+(ver `.gitignore`) e cada um tem de os obter/gerar localmente:
+
+1. **Vídeos** (obrigatório): descarregar da pasta SharePoint do enunciado para `data/videos/`, com os nomes
+   `video_000.mp4` … `video_013.mp4` (os nomes têm de bater com o campo `"video"` de cada `configs/*.json`).
+2. **Ambiente**: criar o `.venv` e instalar o `requirements.txt` (ver Setup).
+3. **Frames + inventário** (opcional, para ver os vídeos): `python scripts/01_inspect_videos.py`
+   → `data/frames/`, `reports/video_inventory.csv`, `reports/contact_sheet.jpg`.
+4. **Imagens da cena** (opcional, para ver as configs): para cada vídeo
+   `python scripts/03_preview_scene.py configs/video_XXX.json` → `outputs/scene_previews/video_XXX_check.png`.
+5. **Estabilização**: **não é preciso correr** — os `.npz` já vêm no git. Só se uma config mudar
+   (ou para gerar as imagens `outputs/stabilization/*_check.jpg`) é que se corre
+   `python scripts/stabilize.py configs/video_XXX.json` (demora vários minutos por vídeo).
+6. **VisDrone** (Tarefa 2, se for usado): descarregar para `data/visdrone/`.
+7. **Pesos de modelos** (`*.pt`): não vão para o git; o Ultralytics descarrega os pré-treinados
+   automaticamente, e os treinados por nós são partilhados à parte.
+
+Regra para o que se commita: tudo o que for pequeno e caro de gerar (configs, `.npz`, CSV de resultados) vai para
+o git; vídeos, imagens e pesos não.
+
 ## Tarefa 1 - configuração da cena e estabilização
 1. Colocar os vídeos em `data/videos/`.
 2. Inventário dos vídeos (FPS, resolução, 1.º frame, contact sheet):
