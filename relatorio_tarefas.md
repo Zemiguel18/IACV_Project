@@ -8,7 +8,7 @@
 | # | Tarefa | Estado |
 |---|---|---|
 | 1 | Análise dos vídeos e configuração da cena | ✅ Concluída |
-| 2 | Deteção de veículos | ✅ Concluída (VisDrone opcional por treinar) |
+| 2 | Deteção de veículos | ✅ Concluída (inclui fine-tuning no VisDrone) |
 | 3 | Tracking multi-objeto | ⏳ Por fazer |
 | 4 | Análise de trajetórias e gates | ⏳ Por fazer |
 | 5 | Analytics de tráfego | ⏳ Por fazer |
@@ -274,13 +274,14 @@ Leitura dos resultados:
 
 # Tarefa 2 — Deteção de veículos
 
-**Estado:** ✅ concluída (7/12/2026). Opcional por fazer: treinar o modelo no VisDrone.
+**Estado:** ✅ concluída (7/12/2026). Fine-tuning no VisDrone feito a 8/12/2026 e incluído na avaliação.
 
 ## Resumo do que foi feito
 
-1. **Comparação inicial de detetores pré-treinados** (YOLO11m, Ultralytics):
-   - COCO, com imagens tiradas ao nível do chão;
-   - DOTA-OBB, com imagens aéreas e caixas orientadas.
+1. **Três detetores** (Ultralytics):
+   - YOLO11m COCO, já treinado, com imagens tiradas ao nível do chão;
+   - YOLO11m DOTA-OBB, já treinado, com imagens aéreas e caixas orientadas;
+   - **YOLO11s afinado por nós no VisDrone2019-VID** (imagens de drone, várias altitudes, dia e noite).
 
    Concluiu-se que o desempenho depende sobretudo da **escala dos veículos**, que varia muito com a altura do drone.
 2. **Detetor integrado** (`src/detection.py`):
@@ -295,15 +296,16 @@ Leitura dos resultados:
    - pelo tamanho dos veículos, o que dá a altura do drone: alto, médio ou baixo;
    - pelo brilho, o que separa a noite.
 
-   Foram comparadas 7 configurações (2 modelos × vários tamanhos de entrada). Mediram-se P, R, F1 e AP50 com IoU ≥ 0,5, só dentro da ROI.
-5. **Configuração escolhida por cenário** com base nos frames dev (`configs/detection.json`). Fica sempre o DOTA-OBB, com 960 px nos vídeos altos e 480–640 px nos restantes.
-   - Nos frames test: **P = R = 0,93, F1 = 0,93, AP50 = 0,96**.
+   Foram comparadas 10 configurações (3 modelos × vários tamanhos de entrada). Mediram-se P, R, F1 e AP50 com IoU ≥ 0,5, só dentro da ROI.
+5. **Configuração escolhida por cenário** com base nos frames dev (`configs/detection.json`):
+   - alto → DOTA-OBB 960 px; médio → VisDrone 1024 px; baixo → VisDrone 1280 px; noite → VisDrone 640 px.
+   - Nos frames test: **P = 0,95, R = 0,95, F1 = 0,95, AP50 = 0,97** (só com DOTA era F1 0,93 / AP50 0,96).
    - O melhor COCO fica em F1 0,32–0,52.
 6. **Deteção em todos os frames dos 14 vídeos**:
    - guarda todas as deteções com conf ≥ 0,1, porque o ByteTrack usa as de baixa confiança;
    - corre a ~18–20 fps num Apple M5.
 7. **Visualização:** mosaicos de frames e vídeo anotado, com a ROI e os gates desenhados no sítio certo de cada frame.
-8. **Opcional, preparado:** o fine-tuning no VisDrone. O VisDrone2019-VID já está convertido (4868 imagens de treino) e o script de treino está pronto. Se for treinado, entra automaticamente como mais um candidato na avaliação.
+8. **Fine-tuning no VisDrone** (secção 2.1.1): YOLO11s (pesos COCO) treinado no VisDrone2019-VID (1 frame em cada 5: 4868 imagens de treino, 571 de validação), 1024 px, ~4 h num Apple M5. mAP50 no VisDrone-val = 0,36 (10 classes), 0,57 na classe car.
 
 ## Onde estão os resultados
 
@@ -318,25 +320,36 @@ Leitura dos resultados:
 | Tabela 2.4 (estatísticas da deteção completa) | saída do comando anterior | idem |
 | Figuras com deteções (mosaico) | `outputs/detections/auto/video_XXX_samples.jpg` | `python scripts/05_visualize_detections.py configs/video_XXX.json` |
 | Vídeo anotado | `outputs/videos/video_XXX_det_auto.mp4` | `python scripts/05_visualize_detections.py configs/video_XXX.json --video --end 900` |
-| (Opcional) Dataset VisDrone em formato YOLO | `data/visdrone/vid_yolo/`, `data/visdrone/visdrone_vid.yaml` | `python scripts/prepare_visdrone.py --vid` |
-| (Opcional) Modelo VisDrone e mAP no VisDrone-val | `models/visdrone_s.pt`, `reports/detector_visdrone_s_val.txt` | `python scripts/train_detector.py` |
+| Dataset VisDrone em formato YOLO | `data/visdrone/vid_yolo/`, `data/visdrone/visdrone_vid.yaml` | `python scripts/prepare_visdrone.py --vid` |
+| Modelo VisDrone e mAP no VisDrone-val | `models/visdrone_s.pt` (fora do git), `reports/detector_visdrone_s_val.txt` | `caffeinate -ims python scripts/train_detector.py --hours 8 --batch 4 --workers 2` (~4 h) |
+| Curvas de treino do VisDrone | `runs/detect/visdrone_s/results.csv`, `results.png` (fora do git) | idem |
 
 Figuras recomendadas para o relatório:
-- o mosaico de um vídeo de cada cenário: `outputs/detections/auto/video_013_samples.jpg` (alto), `video_010_samples.jpg` (médio), `video_009_samples.jpg` (baixo) e `video_007_samples.jpg` (noite). O do 007 mostra a falha típica: os carros escuros na fila da entrada W não são detetados, os que têm faróis acesos são;
+- o mosaico de um vídeo de cada cenário: `outputs/detections/auto/video_013_samples.jpg` (alto), `video_010_samples.jpg` (médio), `video_009_samples.jpg` (baixo) e `video_007_samples.jpg` (noite). O do 007 mostra a falha típica: os carros bem iluminados são detetados, mas os escuros (p. ex. junto à saída N e à entrada W) e o autocarro na entrada E não são;
 - a comparação COCO vs DOTA no mesmo frame do 002, onde o COCO perde metade dos carros.
 
 ## Texto para o relatório
 
 ### 2.1 Escolha do detetor
 
-Os vídeos são de drone, a altitudes muito diferentes: num vídeo um carro tem ~40 px, noutro ~400 px. Há também um vídeo noturno. Testámos dois detetores YOLO11m (Ultralytics) já treinados:
+Os vídeos são de drone, a altitudes muito diferentes: num vídeo um carro tem ~40 px, noutro ~400 px. Há também um vídeo noturno. Testámos dois detetores YOLO11m (Ultralytics) já treinados e um terceiro afinado por nós no VisDrone (secção 2.1.1):
 
 - **COCO:** classes car, motorcycle, bus e truck. O COCO tem sobretudo fotografias tiradas ao nível do chão, em que os carros aparecem de lado.
 - **DOTA-OBB:** treinado no DOTA v1, um dataset de imagens aéreas e de satélite com 15 classes, entre elas *small vehicle* e *large vehicle*. Devolve caixas orientadas.
 
-Os dois partilham a mesma interface (`src/detection.py`) e as suas classes são mapeadas para um conjunto comum (car, van, truck, bus, motor). O DOTA não distingue carrinhas de carros, e as suas caixas orientadas são convertidas na caixa alinhada com os eixos que as contém, porque é esse o formato que o tracker usa. Cada deteção é marcada como dentro ou fora da ROI. Para isso, o centro da caixa é levado para o frame de referência com a homografia da Tarefa 1, porque a ROI foi desenhada nesse frame.
+Os três partilham a mesma interface (`src/detection.py`) e as suas classes são mapeadas para um conjunto comum (car, van, truck, bus, motor). O DOTA não distingue carrinhas de carros, e as suas caixas orientadas são convertidas na caixa alinhada com os eixos que as contém, porque é esse o formato que o tracker usa. Cada deteção é marcada como dentro ou fora da ROI. Para isso, o centro da caixa é levado para o frame de referência com a homografia da Tarefa 1, porque a ROI foi desenhada nesse frame.
 
 Num primeiro teste qualitativo, o DOTA foi muito superior nos vídeos filmados do alto. O COCO perde a maioria dos carros vistos de cima. Também se viu que o resultado depende muito do **tamanho de entrada da rede** (`imgsz`). O DOTA foi treinado com veículos pequenos, por isso falha quando os carros são grandes, a não ser que a imagem seja reduzida. Num vídeo 4K filmado muito baixo (009), o número de veículos detetados em dois frames de teste passa de 2 para 18 quando o `imgsz` baixa de 1280 para 480. Por isso, a configuração do detetor (modelo e `imgsz`) é escolhida **por cenário**.
+
+### 2.1.1 Fine-tuning no VisDrone
+
+O artigo de referência (Zhu et al., TPAMI 2021) mostra que os detetores treinados no VisDrone se adaptam melhor à vista de drone. Por isso afinámos um YOLO no **VisDrone2019-VID** (o VisDrone-DET não estava disponível para download):
+
+- **Dados:** as anotações do VID foram convertidas para o formato YOLO (`scripts/prepare_visdrone.py --vid`), com as 10 classes do VisDrone, descartando as regiões marcadas como *ignored* e a categoria *others*. Como frames seguidos são quase iguais, usou-se 1 frame em cada 5: 4868 imagens de treino (56 sequências) e 571 de validação (7 sequências).
+- **Modelo e treino** (`scripts/train_detector.py`): YOLO11s, a partir dos pesos COCO; `imgsz` 1024 (para manter os veículos pequenos); batch 4; otimizador automático do Ultralytics com *cosine LR*; aumentos de dados por omissão (mosaic, flips, HSV) com o mosaic desligado nas 5 últimas épocas; paragem antecipada com paciência de 15 épocas; limite de 8 h. Correu num Apple M5 (GPU via MPS).
+- Escolheu-se o YOLO11s e não o 11m, e batch 4, por causa da memória: com 16 GB de memória unificada, o batch 8 a 1024 px esgotava a RAM.
+- **Resultado:** o treino parou ao fim de 19 épocas (~4 h 12 min) por paragem antecipada. A melhor época foi a 4.ª, com **mAP50 = 0,36 e mAP50-95 = 0,18** no VisDrone-val (todas as classes); na classe car o AP50 é **0,57** (`reports/detector_visdrone_s_val.txt`). A melhor época tão cedo indica sobreajuste: as sequências do VID são poucas e os frames de cada uma são muito parecidos.
+- Na avaliação só se usam as classes de veículos (car, van, truck, bus, motor).
 
 ### 2.2 Protocolo de avaliação
 
@@ -360,7 +373,7 @@ Num primeiro teste qualitativo, o DOTA foi muito superior nos vídeos filmados d
 - Reportamos a precisão, o recall e o F1 no limiar de operação conf = 0,25, e o AP50 (área sob a curva precisão–recall, com todas as deteções de conf ≥ 0,05).
 
 **Escolha da configuração.**
-- Para cada cenário, testaram-se 7 configurações: COCO com `imgsz` 640/960/1280 e DOTA com `imgsz` 480/640/960/1280.
+- Para cada cenário, testaram-se 10 configurações: COCO com `imgsz` 640/960/1280, DOTA com `imgsz` 480/640/960/1280 e VisDrone com `imgsz` 640/1024/1280.
 - Ficou a de maior F1 nos frames *dev*; em caso de empate, a de maior AP50.
 - Os resultados finais são medidos só nos frames *test*, que não foram usados na escolha.
 
@@ -368,12 +381,14 @@ Num primeiro teste qualitativo, o DOTA foi muito superior nos vídeos filmados d
 
 **Tabela 2.2 — F1 por cenário e configuração (frames test).** A **negrito** está a configuração escolhida no dev.
 
-| Cenário (vídeos) | COCO 640 | COCO 960 | COCO 1280 | DOTA 480 | DOTA 640 | DOTA 960 | DOTA 1280 |
-|---|---|---|---|---|---|---|---|
-| Alto (000, 002, 003, 004, 006, 013) | 0,05 | 0,15 | 0,32 | 0,90 | 0,89 | **0,96** | 0,95 |
-| Médio (001, 005, 008, 010, 011) | 0,03 | 0,42 | 0,52 | **0,91** | 0,93 | 0,88 | 0,80 |
-| Baixo (009, 012) | 0,35 | 0,00 | 0,35 | **0,81** | 0,69 | 0,73 | 0,35 |
-| Noite (007) | 0,00 | 0,00 | 0,00 | 0,00 | **0,44** | 0,75 | 0,67 |
+| Cenário (vídeos) | COCO 640 | COCO 960 | COCO 1280 | DOTA 480 | DOTA 640 | DOTA 960 | DOTA 1280 | VisDrone 640 | VisDrone 1024 | VisDrone 1280 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Alto (000, 002, 003, 004, 006, 013) | 0,05 | 0,15 | 0,32 | 0,90 | 0,89 | **0,96** | 0,95 | 0,81 | 0,89 | 0,89 |
+| Médio (001, 005, 008, 010, 011) | 0,03 | 0,42 | 0,52 | 0,91 | 0,93 | 0,88 | 0,80 | 0,92 | **0,96** | 0,98 |
+| Baixo (009, 012) | 0,35 | 0,00 | 0,35 | 0,81 | 0,69 | 0,73 | 0,35 | 0,92 | 0,83 | **0,87** |
+| Noite (007) | 0,00 | 0,00 | 0,00 | 0,00 | 0,44 | 0,75 | 0,67 | **0,40** | 0,29 | 0,33 |
+
+No médio e no baixo, o VisDrone 1024 e 1280 empataram no F1 do dev; o desempate pelo AP50 do dev escolheu 1024 no médio e 1280 no baixo.
 
 **Tabela 2.3 — Configuração escolhida, frames test** (GT = veículos anotados na ROI).
 
@@ -385,19 +400,21 @@ Num primeiro teste qualitativo, o DOTA foi muito superior nos vídeos filmados d
 | 004 | alto | DOTA 960 | 9 | 0,89 | 0,89 | 0,89 | 0,89 |
 | 006 | alto | DOTA 960 | 33 | 1,00 | 1,00 | 1,00 | 1,00 |
 | 013 | alto | DOTA 960 | 58 | 0,97 | 1,00 | 0,98 | 1,00 |
-| 001 | médio | DOTA 480 | 16 | 0,88 | 0,94 | 0,91 | 0,93 |
-| 005 | médio | DOTA 480 | 18 | 0,83 | 0,83 | 0,83 | 0,96 |
-| 008 | médio | DOTA 480 | 11 | 1,00 | 0,82 | 0,90 | 0,82 |
-| 010 | médio | DOTA 480 | 20 | 1,00 | 1,00 | 1,00 | 1,00 |
-| 011 | médio | DOTA 480 | 9 | 0,82 | 1,00 | 0,90 | 1,00 |
-| 009 | baixo | DOTA 480 | 16 | 0,82 | 0,88 | 0,85 | 0,86 |
-| 012 | baixo | DOTA 480 | 3 | 1,00 | 0,33 | 0,50 | 0,33 |
-| 007 | noite | DOTA 640 | 4 | 0,40 | 0,50 | 0,44 | 0,54 |
+| 001 | médio | VisDrone 1024 | 16 | 1,00 | 0,94 | 0,97 | 0,94 |
+| 005 | médio | VisDrone 1024 | 18 | 0,90 | 1,00 | 0,95 | 1,00 |
+| 008 | médio | VisDrone 1024 | 11 | 1,00 | 1,00 | 1,00 | 1,00 |
+| 010 | médio | VisDrone 1024 | 20 | 0,91 | 1,00 | 0,95 | 1,00 |
+| 011 | médio | VisDrone 1024 | 9 | 0,90 | 1,00 | 0,95 | 1,00 |
+| 009 | baixo | VisDrone 1280 | 16 | 0,82 | 0,88 | 0,85 | 0,87 |
+| 012 | baixo | VisDrone 1280 | 3 | 1,00 | 1,00 | 1,00 | 1,00 |
+| 007 | noite | VisDrone 640 | 4 | 1,00 | 0,25 | 0,40 | 0,25 |
 | **Alto** | | | 163 | 0,96 | 0,96 | **0,96** | 0,99 |
-| **Médio** | | | 74 | 0,91 | 0,92 | **0,91** | 0,94 |
-| **Baixo** | | | 19 | 0,83 | 0,79 | **0,81** | 0,78 |
-| **Noite** | | | 4 | 0,40 | 0,50 | **0,44** | 0,54 |
-| **Todos** | | | 260 | 0,93 | 0,93 | **0,93** | 0,96 |
+| **Médio** | | | 74 | 0,94 | 0,99 | **0,96** | 0,99 |
+| **Baixo** | | | 19 | 0,85 | 0,89 | **0,87** | 0,89 |
+| **Noite** | | | 4 | 1,00 | 0,25 | **0,40** | 0,25 |
+| **Todos** | | | 260 | 0,95 | 0,95 | **0,95** | 0,97 |
+
+Antes do fine-tuning (só COCO e DOTA), o total era F1 0,93 / AP50 0,96, com médio 0,91, baixo 0,81 e noite 0,44 (DOTA 480/480/640).
 
 **Tabela 2.4 — Deteção em todos os frames** (configuração escolhida; tempos num Apple M5, GPU via MPS).
 
@@ -409,23 +426,24 @@ Num primeiro teste qualitativo, o DOTA foi muito superior nos vídeos filmados d
 | 004 | alto | DOTA 960 | 1 174 | 11,2 | 4,3 | 57 s |
 | 006 | alto | DOTA 960 | 35 458 | 18,2 | 11,3 | 29 min |
 | 013 | alto | DOTA 960 | 1 797 | 35,4 | 27,7 | 2 min |
-| 001 | médio | DOTA 480 | 797 | 9,1 | 6,7 | 30 s |
-| 005 | médio | DOTA 480 | 519 | 11,8 | 8,8 | 17 s |
-| 008 | médio | DOTA 480 | 450 | 8,2 | 5,8 | 15 s |
-| 010 | médio | DOTA 480 | 450 | 10,6 | 8,8 | 15 s |
-| 011 | médio | DOTA 480 | 449 | 7,4 | 5,0 | 15 s |
-| 009 | baixo | DOTA 480 | 350 | 10,3 | 8,0 | 13 s |
-| 012 | baixo | DOTA 480 | 6 810 | 0,7 | 0,4 | 3 min |
-| 007 | noite | DOTA 640 | 2 550 | 0,6 | 0,3 | 2 min |
+| 001 | médio | VisDrone 1024 | 797 | 10,8 | 7,6 | 15 s |
+| 005 | médio | VisDrone 1024 | 519 | 13,7 | 9,1 | 9 s |
+| 008 | médio | VisDrone 1024 | 450 | 12,5 | 6,2 | 10 s |
+| 010 | médio | VisDrone 1024 | 450 | 12,8 | 9,6 | 10 s |
+| 011 | médio | VisDrone 1024 | 449 | 7,8 | 4,1 | 11 s |
+| 009 | baixo | VisDrone 1280 | 350 | 11,4 | 9,1 | 15 s |
+| 012 | baixo | VisDrone 1280 | 6 810 | 1,3 | 0,8 | 4 min |
+| 007 | noite | VisDrone 640 | 2 550 | 12,3 | 0,7 | 24 s |
 
-São 92 608 frames, processados a ~18–20 fps, ou seja, cerca de 1h20 no total. Os tempos incluem a leitura do vídeo e duas deteções a correr em paralelo. Guardam-se as deteções com conf ≥ 0,1 porque o ByteTrack (Tarefa 3) usa as de baixa confiança para recuperar veículos parcialmente tapados. Na contagem e na avaliação usa-se conf ≥ 0,25.
+São 92 608 frames. Com o DOTA 960 (vídeos altos) a deteção corre a ~18–20 fps, com duas deteções em paralelo; o YOLO11s do VisDrone é mais leve e corre a ~30–45 fps (sozinho). No total são cerca de 1h15. Os tempos incluem a leitura do vídeo. No 007 (noite), o VisDrone dá muitas deteções de confiança baixa (12,3/frame, conf média 0,16), quase todas fora da ROI ou abaixo de 0,25; dentro da ROI com conf ≥ 0,25 ficam 0,7/frame, o dobro do DOTA (0,3). Guardam-se as deteções com conf ≥ 0,1 porque o ByteTrack (Tarefa 3) usa as de baixa confiança para recuperar veículos parcialmente tapados. Na contagem e na avaliação usa-se conf ≥ 0,25.
 
 ### 2.4 Discussão
 
 - **O modelo aéreo é essencial.** Com a mesma arquitetura (YOLO11m), o modelo treinado em imagens aéreas (DOTA) tem F1 0,81–0,96 nos cenários diurnos. O modelo COCO fica entre 0,32 e 0,52: tem precisão alta mas recall muito baixo, porque não reconhece carros vistos de cima. Isto confirma a observação do artigo VisDrone (Zhu et al., TPAMI 2021): os detetores treinados em imagens de chão generalizam mal para a vista de drone.
-- **A escala é o fator principal.** O melhor `imgsz` baixa à medida que o drone desce: 960 px no cenário alto, 480 px no médio e no baixo. Reduzir a imagem nos vídeos baixos põe os veículos no intervalo de tamanhos visto no treino do DOTA. Usar sempre 1280 faria o F1 cair para 0,35 no cenário baixo.
-- **A noite (007) é o pior caso.** Muitos carros só se veem pelos faróis e o COCO não deteta nenhum. O DOTA encontra alguns, mas com falsos positivos (postes, reflexos). Com só 4 veículos nos frames test, este resultado tem grande incerteza: o DOTA 960 teve F1 0,75 no test, mas empatou com o 640 no dev e o critério de desempate (AP50 no dev) escolheu o 640.
-- **No 012, filmado muito baixo,** os carros ocupam ~400 px e aparecem parcialmente cortados nas bordas da imagem, o que explica o recall baixo. Há poucos veículos neste vídeo (3 nos frames test).
+- **O fine-tuning no VisDrone ajuda onde o DOTA é mais fraco.** Nos cenários médio e baixo, o VisDrone sobe o F1 de 0,91 para 0,96 e de 0,81 para 0,87 (o 012 passa de 0,50 para 1,00), porque o VisDrone tem veículos de muitos tamanhos e vistos de perto. No cenário alto, com veículos muito pequenos e filas densas, o DOTA continua melhor (0,96 vs 0,89): o modelo VisDrone é mais pequeno (11s vs 11m) e tem mais falsos positivos. No total, o F1 sobe de 0,93 para 0,95, apesar de o mAP50 no VisDrone-val ser modesto (0,36 em 10 classes, muitas delas de peões e bicicletas que aqui não interessam).
+- **A escala é o fator principal.** Com o DOTA, o melhor `imgsz` baixa à medida que o drone desce: 960 px no cenário alto, 480 px no médio e no baixo. Reduzir a imagem nos vídeos baixos põe os veículos no intervalo de tamanhos visto no treino do DOTA; usar sempre 1280 faria o F1 do DOTA cair para 0,35 no cenário baixo. O VisDrone é muito menos sensível ao `imgsz` (0,83–0,92 no baixo), porque foi treinado com veículos de todos os tamanhos.
+- **A noite (007) é o pior caso.** Muitos carros só se veem pelos faróis e o COCO não deteta nenhum. O DOTA encontra alguns, mas com falsos positivos (postes, reflexos). O VisDrone 640, que viu imagens noturnas no treino, foi o melhor no dev (F1 0,89, sem falsos positivos), mas no test só encontrou 1 dos 4 carros (F1 0,40), enquanto o DOTA 960 teve 0,75. Com 5 e 4 veículos nos frames dev e test, esta diferença não é significativa: o resultado noturno tem grande incerteza e seria preciso anotar mais frames do 007.
+- **No 012, filmado muito baixo,** os carros ocupam ~400 px e aparecem parcialmente cortados nas bordas da imagem. O DOTA só encontrava 1 dos 3 carros dos frames test; o VisDrone encontra os 3. Há poucos veículos neste vídeo, por isso o valor é indicativo.
 - **Erros frequentes no cenário alto:**
   - veículos muito juntos nas filas, que se fundem numa só caixa ou têm IoU < 0,5 (é o caso do 002);
   - veículos tapados por árvores;
@@ -436,7 +454,8 @@ São 92 608 frames, processados a ~18–20 fps, ou seja, cerca de 1h20 no total.
 - **Poucos dados de avaliação:** 56 frames e 260 veículos no test, e muito poucos nos cenários baixo e noite. Os valores por vídeo são indicativos.
 - **Viés do pré-preenchimento:** o GT foi corrigido a partir de caixas do DOTA e do COCO. Veículos que nenhum dos modelos detetou só entram no GT se tiverem sido vistos durante a revisão.
 - **Configuração por cenário:** a escolha depende de saber a que cenário pertence cada vídeo. Aqui isso foi medido nas anotações; num vídeo novo seria um parâmetro de configuração (como a ROI na Tarefa 1).
-- **Sem treino específico:** o DOTA nunca viu imagens noturnas nem veículos muito grandes. O fine-tuning no VisDrone, que tem imagens de noite e a várias altitudes, ficou preparado para melhorar estes casos.
+- **Treino limitado:** o modelo VisDrone é pequeno (YOLO11s) e foi treinado só ~4 h, no VID (o DET, maior e mais variado, não estava disponível), e sobreajustou cedo (melhor época: 4.ª). Um YOLO11m treinado no VisDrone-DET, numa GPU com mais memória, deverá melhorar sobretudo o cenário alto e a noite.
+- **Dois modelos no pipeline:** a configuração por cenário usa o DOTA nuns vídeos e o VisDrone noutros. Os dois têm comportamentos diferentes (p. ex. o DOTA não distingue carrinhas), o que deve ser tido em conta nas analytics por classe.
 
 ### 2.6 Ficheiros produzidos
 
@@ -448,7 +467,8 @@ São 92 608 frames, processados a ~18–20 fps, ou seja, cerca de 1h20 no total.
 | `scripts/05_visualize_detections.py` | Mosaicos e vídeos anotados |
 | `scripts/annotate_frames.py` | Escolha dos frames, caixas candidatas e ferramenta de anotação |
 | `scripts/evaluate_detection.py` | Avaliação por cenário e escolha da configuração |
-| `scripts/prepare_visdrone.py`, `scripts/train_detector.py` | (Opcional) preparação do VisDrone e fine-tuning |
+| `scripts/prepare_visdrone.py`, `scripts/train_detector.py` | Preparação do VisDrone e fine-tuning |
+| `reports/detector_visdrone_s_val.txt` | mAP do modelo VisDrone no VisDrone-val, por classe |
 | `configs/detection.json` | Configuração escolhida por cenário e por vídeo |
 | `data/annotations/detection/*.csv` | Anotações manuais (GT) |
 | `reports/detection_eval_*.csv` | Resultados da avaliação |

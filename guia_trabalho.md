@@ -64,14 +64,15 @@ IACV_Project/
 │   ├── videos/               # ✅ 14 vídeos (+ versões _crop/_flip não usadas); excluído do git
 │   ├── frames/               # ✅ 1.º frame de cada vídeo
 │   ├── annotations/detection/ # ✅ GT manual: 56 frames (4 por vídeo, dev/test); _pre/ = candidatos auxiliares
-│   └── visdrone/             # VisDrone2019-VID + conversão YOLO (opcional; excluído do git)
+│   └── visdrone/             # ✅ VisDrone2019-VID + conversão YOLO (vid_yolo/, visdrone_vid.yaml); excluído do git
 ├── outputs/
 │   ├── scene_previews/       # ✅ <video>.png e <video>_check.png (fora do git)
 │   ├── stabilization/        # ✅ <video>.npz (homografias, no git) + <video>_check.jpg (fora do git)
 │   ├── detections/auto/      # ✅ deteções de todos os frames (CSV, fora do git) + mosaicos
 │   └── tracks/  analytics/  videos/   (vazios)
-├── models/                   # pesos YOLO (yolo11m.pt, yolo11m-obb.pt; fora do git)
-├── reports/                  # ✅ video_inventory.csv, contact_sheet.jpg, stabilization_results.csv, detection_eval_*.csv
+├── models/                   # pesos YOLO: yolo11m.pt, yolo11m-obb.pt, visdrone_s.pt (o nosso); fora do git
+├── runs/detect/visdrone_s/   # curvas e pesos do treino VisDrone (fora do git)
+├── reports/                  # ✅ video_inventory.csv, contact_sheet.jpg, stabilization_results.csv, detection_eval_*.csv, detector_visdrone_s_val.txt
 ├── scripts/
 │   ├── 01_inspect_videos.py      # ✅
 │   ├── 02_configure_scene.py     # ✅
@@ -82,7 +83,7 @@ IACV_Project/
 │   ├── 05_visualize_detections.py # ✅
 │   ├── annotate_frames.py        # ✅
 │   ├── evaluate_detection.py     # ✅
-│   ├── prepare_visdrone.py, train_detector.py   # ✅ (opcional, treino por fazer)
+│   ├── prepare_visdrone.py, train_detector.py   # ✅ (treino feito)
 │   ├── 06_track.py … 11_run_pipeline.py   # ⛔ vazios
 └── src/
     ├── scene_config.py       # ✅ cena, gates, geometria, nomes por direção, expansão da ROI
@@ -137,7 +138,7 @@ st = load_homographies("outputs/stabilization/video_000.npz")   # H, valid, inli
 
 ### 2.5 Tarefa 2 (concluída)
 
-**Detetor** (`src/detection.py`): interface comum para YOLO11m (COCO), YOLO11m-OBB (DOTA) e um eventual modelo VisDrone. As classes são mapeadas para car/van/truck/bus/motor; as caixas OBB passam a caixas alinhadas. Cada deteção leva `in_roi` (centro levado ao `ref_frame` com a homografia da T1).
+**Detetor** (`src/detection.py`): interface comum para YOLO11m (COCO), YOLO11m-OBB (DOTA) e o nosso YOLO11s afinado no VisDrone. As classes são mapeadas para car/van/truck/bus/motor; as caixas OBB passam a caixas alinhadas. Cada deteção leva `in_roi` (centro levado ao `ref_frame` com a homografia da T1).
 
 **Avaliação** (`scripts/annotate_frames.py`, `scripts/evaluate_detection.py`, `src/evaluation.py`)
 - GT manual: 4 frames por vídeo (56 no total), metade *dev* e metade *test*; só contam os veículos dentro da ROI.
@@ -145,9 +146,24 @@ st = load_homographies("outputs/stabilization/video_000.npz")   # H, valid, inli
 - Cenários a partir do GT: noite (brilho < 60) e altitude pelo tamanho mediano das caixas (alto / médio / baixo).
 - Escolhe-se a configuração com maior F1 no *dev* (desempate pelo AP50) → `configs/detection.json`.
 
-**Resultado (frames test)**: DOTA-OBB em todos os cenários — alto (960 px) F1 0,96; médio (480) 0,91; baixo (480) 0,81; noite (640) 0,44; total F1 0,93 / AP50 0,96. COCO: F1 0,32–0,52.
+**Fine-tuning no VisDrone** (`scripts/prepare_visdrone.py --vid`, `scripts/train_detector.py`)
+- YOLO11s (pesos COCO) no VisDrone2019-VID, 1 frame em cada 5 (4868 treino / 571 val), 1024 px, batch 4, workers 2.
+- Parou por paragem antecipada ao fim de 19 épocas (~4 h); melhor época a 4.ª (sobreajuste). mAP50 VisDrone-val 0,36 (10 classes), car 0,57.
+- Com batch 8 e workers 6 esgotou a RAM (16 GB) e ficou encravado em swap → usar `--batch 4 --workers 2` e o `.venv/bin/python`.
 
-**Deteção completa**: `python scripts/04_detect.py --all` → `outputs/detections/auto/<video>.csv` (`frame,x1,y1,x2,y2,conf,cls,in_roi`, com conf ≥ 0,1 para o ByteTrack), 92 608 frames, ~1h20.
+**Resultado (frames test), configuração escolhida no dev:**
+
+| Cenário | Configuração | F1 | AP50 | Antes (só DOTA) |
+|---|---|---|---|---|
+| alto | DOTA 960 | 0,96 | 0,99 | 0,96 |
+| médio | VisDrone 1024 | 0,96 | 0,99 | 0,91 |
+| baixo | VisDrone 1280 | 0,87 | 0,89 | 0,81 |
+| noite | VisDrone 640 | 0,40 | 0,25 | 0,44 (só 4 carros no test) |
+| **total** | | **0,95** | **0,97** | 0,93 |
+
+COCO: F1 0,32–0,52.
+
+**Deteção completa**: `python scripts/04_detect.py --all` → `outputs/detections/auto/<video>.csv` (`frame,x1,y1,x2,y2,conf,cls,in_roi`, com conf ≥ 0,1 para o ByteTrack), 92 608 frames. Só refaz os vídeos cuja configuração mudou (usar `--force` para refazer tudo).
 
 **Como usar na Tarefa 3**
 ```python
@@ -158,7 +174,7 @@ frames = by_frame(dets)   # {frame: array de deteções}
 
 ### 2.3 Decisões técnicas já tomadas
 
-- **Detetor**: YOLO11m-OBB treinado em DOTA (vista aérea), com `imgsz` por cenário em `configs/detection.json`. O YOLO11m COCO ficou como baseline (muito pior).
+- **Detetor**: por cenário, em `configs/detection.json` — YOLO11m-OBB (DOTA) a 960 px nos vídeos altos; o nosso YOLO11s afinado no VisDrone nos médios (1024), baixos (1280) e na noite (640). O YOLO11m COCO ficou como baseline (muito pior).
 - **Tracker**: ByteTrack (integrado no Ultralytics), um dos artigos sugeridos.
 - **Métricas de tracking**: `motmetrics` (MOTA, IDF1).
 - **Eventos de gate**: cruzamento de **linhas virtuais**, com direção definida em relação ao centro da rotunda, aplicado às posições já convertidas para o `ref_frame`.
@@ -168,7 +184,6 @@ frames = by_frame(dets)   # {frame: array de deteções}
 ### 2.4 O que ainda não existe
 
 - Os módulos e scripts das Tarefas 3 a 7 estão **vazios**.
-- O treino no VisDrone (opcional) não foi feito.
 - Ainda não há anotações de tracking nem de eventos (Tarefa 6).
 - Não há testes nem o relatório final (só o rascunho em `relatorio_tarefas.md`).
 

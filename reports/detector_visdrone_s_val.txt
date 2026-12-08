@@ -1,0 +1,13 @@
+modelo: visdrone_s  imgsz: 1024  dataset: visdrone_vid.yaml
+mAP50-95 (todas): 0.1828   mAP50: 0.3615
+classe, AP50, AP50-95
+pedestrian, 0.5893, 0.2626
+people, 0.3977, 0.1420
+bicycle, 0.4934, 0.2297
+car, 0.5726, 0.3594
+van, 0.3016, 0.1682
+truck, 0.3260, 0.2001
+tricycle, 0.2986, 0.1439
+awning-tricycle, 0.2138, 0.1014
+bus, 0.1333, 0.1164
+motor, 0.2892, 0.1045

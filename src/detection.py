@@ -16,7 +16,7 @@ Formato das deteções (outputs/detections/<video>.csv), uma linha por deteção
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -39,6 +39,16 @@ CLASS_MAPS = {
 COLUMNS = ["frame", "x1", "y1", "x2", "y2", "conf", "cls", "in_roi"]
 
 
+def default_device() -> str:
+    """GPU CUDA (Windows/Linux) -> "0"; Mac Apple Silicon -> "mps"; senão "cpu"."""
+    import torch
+    if torch.cuda.is_available():
+        return "0"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 @dataclass
 class DetectorConfig:
     weights: str = "visdrone_s.pt"
@@ -46,7 +56,7 @@ class DetectorConfig:
     imgsz: int = 1024
     conf: float = 0.25
     iou: float = 0.6              # NMS
-    device: str = "mps"
+    device: str = field(default_factory=default_device)
 
     @staticmethod
     def preset(name: str, **over) -> "DetectorConfig":

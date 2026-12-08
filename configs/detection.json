@@ -6,15 +6,15 @@
       "imgsz": 960
     },
     "baixo": {
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1280
     },
     "medio": {
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "noite": {
-      "model": "dota",
+      "model": "visdrone",
       "imgsz": 640
     }
   },
@@ -26,8 +26,8 @@
     },
     "video_001": {
       "scenario": "medio",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "video_002": {
       "scenario": "alto",
@@ -46,8 +46,8 @@
     },
     "video_005": {
       "scenario": "medio",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "video_006": {
       "scenario": "alto",
@@ -56,33 +56,33 @@
     },
     "video_007": {
       "scenario": "noite",
-      "model": "dota",
+      "model": "visdrone",
       "imgsz": 640
     },
     "video_008": {
       "scenario": "medio",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "video_009": {
       "scenario": "baixo",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1280
     },
     "video_010": {
       "scenario": "medio",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "video_011": {
       "scenario": "medio",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1024
     },
     "video_012": {
       "scenario": "baixo",
-      "model": "dota",
-      "imgsz": 480
+      "model": "visdrone",
+      "imgsz": 1280
     },
     "video_013": {
       "scenario": "alto",

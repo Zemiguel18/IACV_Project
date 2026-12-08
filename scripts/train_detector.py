@@ -39,12 +39,15 @@ def main():
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--hours", type=float, default=None, help="limite de tempo (sobrepõe-se a --epochs)")
     ap.add_argument("--batch", type=int, default=8)
-    ap.add_argument("--device", default="mps", help="mps (Mac), 0 (GPU CUDA) ou cpu")
+    ap.add_argument("--device", default=None, help="mps (Mac), 0 (GPU CUDA) ou cpu; default: automático")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--fraction", type=float, default=1.0, help="fração do train a usar (testes rápidos)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--data", choices=["det", "vid"], help="default: det se existir, senão vid")
     args = ap.parse_args()
+    if args.device is None:
+        import torch
+        args.device = "0" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
     DATA = {"det": DATA_DET, "vid": DATA_VID}[args.data] if args.data else (DATA_DET if DATA_DET.exists() else DATA_VID)
     print(f"dataset: {DATA.relative_to(ROOT)}")
 

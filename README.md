@@ -44,10 +44,24 @@ estabilização (`outputs/stabilization/*.npz`). Vídeos, frames e imagens de ve
 5. **Estabilização**: **não é preciso correr** — os `.npz` já vêm no git. Só se uma config mudar
    (ou para gerar as imagens `outputs/stabilization/*_check.jpg`) é que se corre
    `python scripts/stabilize.py configs/video_XXX.json` (demora vários minutos por vídeo).
-6. **Deteções** (Tarefa 2): não estão no git; correr `python scripts/04_detect.py --all` (~1h30).
-7. **VisDrone** (opcional): descarregar o VisDrone2019-VID para `data/visdrone/`.
-8. **Pesos de modelos** (`*.pt`): não vão para o git; o Ultralytics descarrega os pré-treinados
-   automaticamente, e os treinados por nós são partilhados à parte.
+6. **Modelo VisDrone** (`models/visdrone_s.pt`, ~19 MB): **é preciso para a deteção** e não está no git.
+   Pedir o ficheiro ao grupo e pô-lo em `models/` (ou treiná-lo de novo, ~4 h: ver Tarefa 2).
+7. **Deteções** (Tarefa 2): não estão no git; correr `python scripts/04_detect.py --all` (~1h30).
+8. **VisDrone** (só para treinar de novo): descarregar o VisDrone2019-VID para `data/visdrone/`.
+9. **Pesos de modelos** (`*.pt`): não vão para o git; o Ultralytics descarrega os pré-treinados
+   (COCO e DOTA) automaticamente, e o treinado por nós (`visdrone_s.pt`) é partilhado à parte.
+
+**Resumo — comandos a correr depois de clonar** (com os vídeos em `data/videos/` e o
+`visdrone_s.pt` em `models/`):
+```
+source .venv/bin/activate                 # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python scripts/04_detect.py --all         # deteções da Tarefa 2 (~1h30 num Mac M5)
+python scripts/05_visualize_detections.py configs/video_000.json   # (opcional) mosaico para verificar
+```
+A GPU é escolhida automaticamente (CUDA → `0`, Mac → `mps`, senão `cpu`; em CPU a deteção é muito
+mais lenta). Para forçar: `--device cpu`. Não é preciso correr a estabilização nem a avaliação: os resultados
+(`.npz`, `configs/detection.json`, `reports/`) já vêm no git.
 
 Regra para o que se commita: tudo o que for pequeno e caro de gerar (configs, `.npz`, CSV de resultados) vai para
 o git; vídeos, imagens e pesos não.
@@ -70,16 +84,20 @@ o git; vídeos, imagens e pesos não.
    `python scripts/stabilization_report.py` → `reports/stabilization_results.csv`
 
 ## Tarefa 2 - deteção de veículos
-Detetor: YOLO11m-OBB pré-treinado em DOTA (imagens aéreas), descarregado automaticamente pelo Ultralytics
-para `models/`. O tamanho de entrada depende do cenário (altura do drone) e está em `configs/detection.json`.
+Detetor escolhido por cenário (altura do drone) em `configs/detection.json`:
+- vídeos filmados do alto: YOLO11m-OBB pré-treinado em DOTA, a 960 px (descarregado automaticamente para `models/`);
+- restantes (médio, baixo, noite): o nosso YOLO11s afinado no VisDrone, `models/visdrone_s.pt` (partilhado à parte).
 1. Deteção em todos os frames (~1h30; não vai para o git):
    `python scripts/04_detect.py --all` → `outputs/detections/auto/VIDEO.csv` (`frame,x1,y1,x2,y2,conf,cls,in_roi`)
 2. Figuras: `python scripts/05_visualize_detections.py configs/VIDEO.json` (mosaico) ou `... --video --end 900` (vídeo)
 3. Avaliação (usa as anotações em `data/annotations/detection/`, que estão no git):
    `python scripts/evaluate_detection.py` → `reports/detection_eval_*.csv` + `configs/detection.json`
    (para anotar mais frames: `python scripts/annotate_frames.py --prepare --all` e depois `python scripts/annotate_frames.py --all`)
-4. Opcional - treino no VisDrone (VID já extraído em `data/visdrone/`):
-   `python scripts/prepare_visdrone.py --vid` e depois `python scripts/train_detector.py
+4. Treino no VisDrone (só se for preciso refazer `models/visdrone_s.pt`; VID extraído em `data/visdrone/`):
+   `python scripts/prepare_visdrone.py --vid` e depois
+   `caffeinate -ims python scripts/train_detector.py --hours 8 --batch 4 --workers 2` (~4 h num Mac M5 de 16 GB;
+   com batch 8 a memória esgota-se) → `models/visdrone_s.pt` + `reports/detector_visdrone_s_val.txt`.
+   Depois correr de novo a avaliação (3.) e a deteção (1.).
 
 ## Convenções
 - Coordenadas em pixels do frame de referência (`ref_frame`), origem no canto superior esquerdo,
